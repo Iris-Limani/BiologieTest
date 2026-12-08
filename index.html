@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Biologie-Quiz</title>
+  <style>
+    :root {
+      --ink: #1c2416;
+      --muted: #5c6754;
+      --paper: #f4efe4;
+      --card: #fffaf2;
+      --line: #d9d0c0;
+      --leaf: #2f6b45;
+      --leaf-dark: #1e4a30;
+      --sand: #e7dcc8;
+      --wrong: #8d3b32;
+      --ok: #1f6b45;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, #efe4cf, transparent 42%),
+        var(--paper);
+      font: 18px/1.45 "Segoe UI", Candara, sans-serif;
+    }
+    main {
+      width: min(920px, calc(100% - 32px));
+      margin: 28px auto 48px;
+    }
+    header h1 {
+      margin: 0;
+      font-family: Georgia, "Palatino Linotype", serif;
+      font-size: 40px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+    }
+    header p { margin: 8px 0 0; color: var(--muted); }
+    .panel {
+      margin-top: 22px;
+      padding: 22px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+    }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    .choices, .topics { display: flex; flex-wrap: wrap; gap: 10px; }
+    label.choice, button.topic {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 10px 14px;
+      cursor: pointer;
+      font: inherit;
+    }
+    label.choice { display: flex; gap: 8px; align-items: center; }
+    label.choice:has(input:checked), button.topic.on {
+      background: var(--leaf);
+      color: white;
+      border-color: var(--leaf);
+    }
+    button.topic small { opacity: 0.8; }
+    .row {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+    input[type="range"] { width: min(320px, 100%); accent-color: var(--leaf); }
+    button.primary, button.ghost {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font: inherit;
+      cursor: pointer;
+    }
+    button.primary { background: var(--leaf-dark); color: white; }
+    button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.ghost { background: transparent; border: 1px solid var(--line); }
+    .hidden { display: none; }
+    .meta { color: var(--muted); font-size: 15px; }
+    .prompt {
+      font-family: Georgia, "Palatino Linotype", serif;
+      font-size: 28px;
+      line-height: 1.3;
+      margin: 12px 0 18px;
+    }
+    .look {
+      padding: 10px 12px;
+      background: #f3ead8;
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+    .options { display: grid; gap: 10px; }
+    .options button {
+      text-align: left;
+      font: inherit;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: white;
+      cursor: pointer;
+    }
+    .options button:hover:not(:disabled) { border-color: var(--leaf); }
+    .options button.good { background: #e5f4ea; border-color: var(--ok); }
+    .options button.bad { background: #f8e8e6; border-color: var(--wrong); }
+    .source {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+    }
+    .score { font-family: Georgia, serif; font-size: 42px; margin: 8px 0; }
+    .bar {
+      height: 8px;
+      background: var(--sand);
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 12px 0;
+    }
+    .bar span { display: block; height: 100%; background: var(--leaf); width: 0; }
+    .error { color: var(--wrong); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Biologie-Quiz</h1>
+      <p id="intro">Fragen aus dem Biologieheft, für etwa 13 Jahre. Bei einer Bildfrage schaust du in dein eigenes Heft.</p>
+    </header>
+
+    <section class="panel" id="setup">
+      <h2>Welche Fragen?</h2>
+      <div class="choices">
+        <label class="choice"><input type="radio" name="kind" value="both" checked> Text und Bilder</label>
+        <label class="choice"><input type="radio" name="kind" value="text"> Nur Text</label>
+        <label class="choice"><input type="radio" name="kind" value="picture"> Nur Bilder</label>
+      </div>
+      <h2 style="margin-top:22px">Themen</h2>
+      <div class="row" style="margin-top:0">
+        <button class="ghost" id="all-topics" type="button">Alle Themen</button>
+        <button class="ghost" id="no-topics" type="button">Keine</button>
+      </div>
+      <div class="topics" id="topics" style="margin-top:12px"></div>
+      <div class="row">
+        <label for="count">Anzahl: <strong id="count-label">10</strong></label>
+        <input id="count" type="range" min="1" max="10" value="10">
+      </div>
+      <p class="meta" id="available"></p>
+      <div class="row">
+        <button class="primary" id="generate" type="button">Neues Quiz erzeugen</button>
+      </div>
+      <p class="error" id="setup-error"></p>
+    </section>
+
+    <section class="panel hidden" id="quiz">
+      <div class="meta" id="progress"></div>
+      <div class="bar"><span id="bar"></span></div>
+      <div class="look hidden" id="look"><p class="meta" id="look-text"></p></div>
+      <p class="prompt" id="prompt"></p>
+      <div class="options" id="options"></div>
+      <div class="source hidden" id="source"></div>
+      <div class="row">
+        <button class="primary hidden" id="next" type="button">Weiter</button>
+        <button class="ghost" id="back" type="button">Anderes Quiz</button>
+      </div>
+    </section>
+
+    <section class="panel hidden" id="done">
+      <h2>Ergebnis</h2>
+      <p class="score" id="score"></p>
+      <p id="remark"></p>
+      <div class="row">
+        <button class="primary" id="again" type="button">Neues Quiz erzeugen</button>
+        <button class="ghost" id="change" type="button">Fragenart ändern</button>
+      </div>
+    </section>
+  </main>
+  <script id="quiz-data" type="application/json">{"topics": [{"id": "fossilien", "title": "Was Fossilien sagen können", "pdf_page": 1, "text": 2, "picture": 0}, {"id": "affen", "title": "Tieraffen oder Menschenaffen", "pdf_page": 2, "text": 3, "picture": 0}, {"id": "koerper", "title": "Körperliche Unterschiede", "pdf_page": 2, "text": 2, "picture": 0}, {"id": "schaedel", "title": "Menschenaffe oder Mensch", "pdf_page": 3, "text": 2, "picture": 0}, {"id": "gang", "title": "Aufrechtgang", "pdf_page": 4, "text": 2, "picture": 0}, {"id": "ardi", "title": "Ardipithecus ramidus", "pdf_page": 5, "text": 1, "picture": 0}, {"id": "lucy", "title": "Lucy", "pdf_page": 6, "text": 3, "picture": 0}, {"id": "boisei", "title": "Paranthropus boisei", "pdf_page": 8, "text": 1, "picture": 0}, {"id": "erectus", "title": "Homo erectus als Jäger", "pdf_page": 9, "text": 2, "picture": 0}, {"id": "asien", "title": "Homo erectus in Asien und Dmanissi", "pdf_page": 10, "text": 2, "picture": 0}, {"id": "neandertaler", "title": "Der Neandertaler", "pdf_page": 12, "text": 2, "picture": 0}, {"id": "jagd", "title": "Jagd und Verbreitung", "pdf_page": 13, "text": 2, "picture": 0}, {"id": "modern", "title": "Denisova und Homo sapiens", "pdf_page": 16, "text": 3, "picture": 0}, {"id": "bild_affen", "title": "Abbildung 5: Tieraffen und Menschenaffen", "pdf_page": 2, "text": 0, "picture": 2}, {"id": "bild_zahn", "title": "Abbildung 4: Zwei Zahnmuster", "pdf_page": 2, "text": 0, "picture": 1}, {"id": "bild_schaedel", "title": "Abbildung 7 und 8: Schädel und Gebiss", "pdf_page": 3, "text": 0, "picture": 4}, {"id": "bild_gang", "title": "Abbildung 9, 10 und 11: Aufrecht gehen", "pdf_page": 4, "text": 0, "picture": 3}, {"id": "bild_knochen", "title": "Abbildung 12 und 13: Arme und Beine", "pdf_page": 5, "text": 0, "picture": 2}, {"id": "bild_neander", "title": "Abbildung 3 bis 5: Neandertaler-Körper", "pdf_page": 12, "text": 0, "picture": 2}, {"id": "bild_jagd", "title": "Abbildung 6, 7 und 8: Jagd und Karte", "pdf_page": 13, "text": 0, "picture": 3}], "questions": [{"passage": "fossilien", "question": "Warum sind Fossilien von unseren Vorfahren so selten?", "options": ["Es gab nur wenige von ihnen, und die meisten Knochen wurden zerstört, bevor sie zu Stein werden konnten.", "Menschen haben nie Knochen gehabt.", "Fossilien entstehen nur in Eis und nie in Afrika.", "Alle vollständigen Skelette sind absichtlich versteckt worden."], "answer": 0, "figure": "", "pdf_page": 1, "title": "Was Fossilien sagen können", "source": "Über Jahrhunderte waren Fossilien die einzige Quelle für das Wissen über die Evolution des Menschen. Fossilien aus dem Stammbaum des Menschen sind sehr selten. Unsere Vorfahren waren wenige Tiere in einem großen Ökosystem. Schon lebend waren sie schwer zu finden, als Fossilien noch schwerer. Aasfresser zerlegen einen Kadaver. In der heißen afrikanischen Sonne zerfallen Knochen und Zähne. Besser erhalten bleiben sie, wenn sie in einen Fluss oder See fallen und von Sediment bedeckt werden. Später können Wind und Regen sie freilegen. Ein vollständiges Skelett ist die seltene Ausnahme."}, {"passage": "fossilien", "question": "Wann bleibt ein Knochen eher als Fossil erhalten?", "options": ["Wenn das tote Tier in einen Fluss oder See fällt und von Sediment bedeckt wird.", "Wenn es in der heißen Sonne liegen bleibt.", "Wenn Aasfresser alle Knochen sofort verteilen.", "Wenn man es nie wieder ausgräbt."], "answer": 0, "figure": "", "pdf_page": 1, "title": "Was Fossilien sagen können", "source": "Über Jahrhunderte waren Fossilien die einzige Quelle für das Wissen über die Evolution des Menschen. Fossilien aus dem Stammbaum des Menschen sind sehr selten. Unsere Vorfahren waren wenige Tiere in einem großen Ökosystem. Schon lebend waren sie schwer zu finden, als Fossilien noch schwerer. Aasfresser zerlegen einen Kadaver. In der heißen afrikanischen Sonne zerfallen Knochen und Zähne. Besser erhalten bleiben sie, wenn sie in einen Fluss oder See fallen und von Sediment bedeckt werden. Später können Wind und Regen sie freilegen. Ein vollständiges Skelett ist die seltene Ausnahme."}, {"passage": "affen", "question": "Was muss man bei einem Affen-Fossil zuerst entscheiden?", "options": ["Ob es ein Tieraffe oder ein Menschenaffe ist.", "Ob es einen Namen aus einem Lied bekommen soll.", "Ob es aus Südamerika kommt.", "Ob es Feuer machen konnte."], "answer": 0, "figure": "", "pdf_page": 2, "title": "Tieraffen oder Menschenaffen", "source": "Bei einem Affenfossil muss man zuerst entscheiden, ob es ein Tieraffe (monkey) oder ein Menschenaffe (ape) ist. Nur dann weiß man, ob es zum Weg des Menschen gehören kann. Édouard Armand Lartet fand 1856 bei Saint-Gaudens am Rand der Pyrenäen einen Unterkiefer. Das Fossil heißt Dryopithecus, Affe aus dem Eichenwald. Das Dryopithecusmuster auf den hinteren Backenzähnen, auch 5-Y-Muster genannt, hilft bei der Einordnung. Ein abgeleitetes Merkmal ist neu in der Evolution. Ein ursprüngliches Merkmal hatte schon die Ursprungsart. Menschenaffen haben den Schwanz reduziert. Tieraffen haben noch einen Schwanz."}, {"passage": "affen", "question": "Wer fand 1856 den Unterkiefer von Dryopithecus?", "options": ["Édouard Armand Lartet bei Saint-Gaudens.", "Donald Johanson in Hadar.", "Eugène Dubois auf Java.", "Mary Leakey in Olduvai."], "answer": 0, "figure": "", "pdf_page": 2, "title": "Tieraffen oder Menschenaffen", "source": "Bei einem Affenfossil muss man zuerst entscheiden, ob es ein Tieraffe (monkey) oder ein Menschenaffe (ape) ist. Nur dann weiß man, ob es zum Weg des Menschen gehören kann. Édouard Armand Lartet fand 1856 bei Saint-Gaudens am Rand der Pyrenäen einen Unterkiefer. Das Fossil heißt Dryopithecus, Affe aus dem Eichenwald. Das Dryopithecusmuster auf den hinteren Backenzähnen, auch 5-Y-Muster genannt, hilft bei der Einordnung. Ein abgeleitetes Merkmal ist neu in der Evolution. Ein ursprüngliches Merkmal hatte schon die Ursprungsart. Menschenaffen haben den Schwanz reduziert. Tieraffen haben noch einen Schwanz."}, {"passage": "affen", "question": "Was ist ein abgeleitetes Merkmal?", "options": ["Ein Merkmal, das in der Evolution neu entstanden ist.", "Ein Merkmal, das schon die Ursprungsart hatte.", "Jedes Merkmal, das man auf einem Foto sieht.", "Nur ein Merkmal an den Zähnen."], "answer": 0, "figure": "", "pdf_page": 2, "title": "Tieraffen oder Menschenaffen", "source": "Bei einem Affenfossil muss man zuerst entscheiden, ob es ein Tieraffe (monkey) oder ein Menschenaffe (ape) ist. Nur dann weiß man, ob es zum Weg des Menschen gehören kann. Édouard Armand Lartet fand 1856 bei Saint-Gaudens am Rand der Pyrenäen einen Unterkiefer. Das Fossil heißt Dryopithecus, Affe aus dem Eichenwald. Das Dryopithecusmuster auf den hinteren Backenzähnen, auch 5-Y-Muster genannt, hilft bei der Einordnung. Ein abgeleitetes Merkmal ist neu in der Evolution. Ein ursprüngliches Merkmal hatte schon die Ursprungsart. Menschenaffen haben den Schwanz reduziert. Tieraffen haben noch einen Schwanz."}, {"passage": "koerper", "question": "Welche Tiere sind auf der Seite Menschenaffen?", "options": ["Schimpanse, Gibbon und Gorilla.", "Pavian, Rhesusaffe und Meerkatze.", "Brüllaffe, Spinnenaffe und Katze.", "Nur der heutige Mensch."], "answer": 0, "figure": "", "pdf_page": 2, "title": "Körperliche Unterschiede", "source": "Tieraffen auf der Seite sind Pavian, Rhesusaffe, Meerkatze, Brüllaffe und Spinnenaffe. Menschenaffen sind Schimpanse, Gibbon und Gorilla. Tieraffen wie Paviane haben einen Schwanz und laufen auf allen vieren. Schimpanse und Gorilla bewegen sich im Knöchelgang. Der Brustkorb der Menschenaffen hat eine andere Form als bei Tieraffen. Das Verhältnis von Armen und Beinen passt zur Fortbewegung: vierbeinig laufen, hangeln und klettern, aufrecht gehen oder springen."}, {"passage": "koerper", "question": "Wie unterscheiden sich Pavian und Schimpanse bei der Fortbewegung?", "options": ["Der Pavian läuft auf allen vieren und hat einen Schwanz. Der Schimpanse geht im Knöchelgang.", "Beide gehen immer aufrecht.", "Nur der Pavian kann klettern.", "Der Schimpanse hat einen langen Schwanz."], "answer": 0, "figure": "", "pdf_page": 2, "title": "Körperliche Unterschiede", "source": "Tieraffen auf der Seite sind Pavian, Rhesusaffe, Meerkatze, Brüllaffe und Spinnenaffe. Menschenaffen sind Schimpanse, Gibbon und Gorilla. Tieraffen wie Paviane haben einen Schwanz und laufen auf allen vieren. Schimpanse und Gorilla bewegen sich im Knöchelgang. Der Brustkorb der Menschenaffen hat eine andere Form als bei Tieraffen. Das Verhältnis von Armen und Beinen passt zur Fortbewegung: vierbeinig laufen, hangeln und klettern, aufrecht gehen oder springen."}, {"passage": "schaedel", "question": "Welches Merkmal passt zum Menschen und nicht zum Schimpansen?", "options": ["Großer Hirnschädel, kleine Eckzähne und kein Hinterhauptkamm.", "Großer schnauzenartiger Gesichtsschädel und starke Überaugenwülste.", "Sehr große Eckzähne und ein Hinterhauptkamm.", "Ein Diastema neben riesigen Eckzähnen."], "answer": 0, "figure": "", "pdf_page": 3, "title": "Menschenaffe oder Mensch", "source": "Ein Schädelvergleich hilft bei der Frage, ob ein Fossil ein Mensch oder ein Menschenaffe ist. Der Mensch hat einen großen Hirnschädel, kleine Eckzähne, kein Hinterhauptkamm, geringe Überaugenwülste, ein flaches Gesicht und ein ausgeprägtes Kinn. Der Schimpanse hat einen kleineren Hirnschädel, große Eckzähne, einen Hinterhauptkamm, starke Überaugenwülste und ein schnauzenartiges Gesicht. Eine Zahnlücke neben großen Eckzähnen heißt Diastema. Sie ist typisch für afrikanische Menschenaffen."}, {"passage": "schaedel", "question": "Was ist ein Diastema?", "options": ["Eine Zahnlücke, typisch bei Menschenaffen mit großen Eckzähnen.", "Der Name für den Weisheitszahn.", "Die Naht oben auf dem Schädel.", "Ein anderer Name für Lucy."], "answer": 0, "figure": "", "pdf_page": 3, "title": "Menschenaffe oder Mensch", "source": "Ein Schädelvergleich hilft bei der Frage, ob ein Fossil ein Mensch oder ein Menschenaffe ist. Der Mensch hat einen großen Hirnschädel, kleine Eckzähne, kein Hinterhauptkamm, geringe Überaugenwülste, ein flaches Gesicht und ein ausgeprägtes Kinn. Der Schimpanse hat einen kleineren Hirnschädel, große Eckzähne, einen Hinterhauptkamm, starke Überaugenwülste und ein schnauzenartiges Gesicht. Eine Zahnlücke neben großen Eckzähnen heißt Diastema. Sie ist typisch für afrikanische Menschenaffen."}, {"passage": "gang", "question": "Welches Merkmal nennt das Heft das älteste abgeleitete Merkmal für die Menschenlinie?", "options": ["Den aufrechten Gang.", "Das große Gehirn.", "Die Sprache.", "Den Gebrauch von Feuer."], "answer": 0, "figure": "", "pdf_page": 4, "title": "Aufrechtgang", "source": "Der aufrechte Gang, die Bipedie, ist das älteste abgeleitete Merkmal, das bei Fossilien zur Menschenlinie helfen kann. Er hat den ganzen Körper verändert. Beim Menschen liegt das Hinterhauptsloch weiter unten unter dem Schädel, weil der Kopf auf der Wirbelsäule sitzt. Beim Schimpansen liegt es weiter hinten, und die Nackenmuskeln müssen den Kopf halten. Das Verhältnis von Oberarm zu Oberschenkel, OA zu OS, zeigt die Fortbewegung. Im Heft hat Proconsul 0,70 und der Gibbon 1,06."}, {"passage": "gang", "question": "Was zeigt die Lage des Hinterhauptslochs?", "options": ["Beim Menschen liegt es unter dem Schädel, weil der Kopf auf der Wirbelsäule sitzt.", "Beim Menschen liegt es an der Nasenspitze.", "Beim Schimpansen fehlt es ganz.", "Sie hat nichts mit der Haltung zu tun."], "answer": 0, "figure": "", "pdf_page": 4, "title": "Aufrechtgang", "source": "Der aufrechte Gang, die Bipedie, ist das älteste abgeleitete Merkmal, das bei Fossilien zur Menschenlinie helfen kann. Er hat den ganzen Körper verändert. Beim Menschen liegt das Hinterhauptsloch weiter unten unter dem Schädel, weil der Kopf auf der Wirbelsäule sitzt. Beim Schimpansen liegt es weiter hinten, und die Nackenmuskeln müssen den Kopf halten. Das Verhältnis von Oberarm zu Oberschenkel, OA zu OS, zeigt die Fortbewegung. Im Heft hat Proconsul 0,70 und der Gibbon 1,06."}, {"passage": "ardi", "question": "Was lässt sich aus Hand und Fuß von Ardi schließen?", "options": ["Ardi konnte sowohl in Bäumen leben als auch aufrecht gehen.", "Ardi hatte schon Hände und Füße wie ein heutiger Mensch.", "Ardi konnte nur schwimmen.", "Ardi hatte keine Füße."], "answer": 0, "figure": "", "pdf_page": 5, "title": "Ardipithecus ramidus", "source": "Ardi ist ein Fossil von Ardipithecus ramidus. Hand- und Fußskelett sind weitgehend erhalten. Die Hand ist länger als die des Menschen und ungefähr so lang wie die eines Schimpansen. Der Fuß hat noch einen Greifdaumen, ähnlich wie beim Schimpansen. Daraus schließen Forschende, dass Ardi sowohl in Bäumen leben als auch aufrecht gehen konnte. Radius und Tibia, also Speiche und Schienbein, helfen bei der Frage nach der Fortbewegung."}, {"passage": "lucy", "question": "Wer war Lucy?", "options": ["Ein weiblicher Australopithecus afarensis aus Hadar in Äthiopien.", "Der erste Neandertaler aus Düsseldorf.", "Ein Gorilla aus den Pyrenäen.", "Ein Homo-erectus-Fund auf Java."], "answer": 0, "figure": "", "pdf_page": 6, "title": "Lucy", "source": "Lucy ist das Skelett AL 288-1, ein weiblicher Australopithecus afarensis. Gefunden wurde sie 1974 von Donald Johanson in Hadar im Afar-Dreieck in Äthiopien. Sie ist etwa 3,2 Millionen Jahre alt. Der Name kommt vom Beatles-Lied Lucy in the Sky with Diamonds. AL bedeutet Afar-Lokalität, 288 die geologische Position und 1 die Katalognummer. Lucy ging schon aufrecht, hatte aber noch ein kleines Gehirn. Der aufrechte Gang kam also vor dem großen Gehirn."}, {"passage": "lucy", "question": "Was bedeutet AL 288-1?", "options": ["Afar-Lokalität, geologische Position 288, Katalognummer 1.", "Alter 288 Jahre und 1 Knochen.", "Armlänge 288 und Beinlänge 1.", "Afrika, Seite 288, Aufgabe 1."], "answer": 0, "figure": "", "pdf_page": 6, "title": "Lucy", "source": "Lucy ist das Skelett AL 288-1, ein weiblicher Australopithecus afarensis. Gefunden wurde sie 1974 von Donald Johanson in Hadar im Afar-Dreieck in Äthiopien. Sie ist etwa 3,2 Millionen Jahre alt. Der Name kommt vom Beatles-Lied Lucy in the Sky with Diamonds. AL bedeutet Afar-Lokalität, 288 die geologische Position und 1 die Katalognummer. Lucy ging schon aufrecht, hatte aber noch ein kleines Gehirn. Der aufrechte Gang kam also vor dem großen Gehirn."}, {"passage": "lucy", "question": "Was zeigt Lucy über Gehirn und aufrechten Gang?", "options": ["Sie ging schon aufrecht und hatte noch ein kleines Gehirn.", "Sie hatte zuerst ein menschengroßes Gehirn und konnte nicht gehen.", "Sie beweist, dass der Mensch in Europa entstanden ist.", "Sie hatte einen langen Schwanz."], "answer": 0, "figure": "", "pdf_page": 6, "title": "Lucy", "source": "Lucy ist das Skelett AL 288-1, ein weiblicher Australopithecus afarensis. Gefunden wurde sie 1974 von Donald Johanson in Hadar im Afar-Dreieck in Äthiopien. Sie ist etwa 3,2 Millionen Jahre alt. Der Name kommt vom Beatles-Lied Lucy in the Sky with Diamonds. AL bedeutet Afar-Lokalität, 288 die geologische Position und 1 die Katalognummer. Lucy ging schon aufrecht, hatte aber noch ein kleines Gehirn. Der aufrechte Gang kam also vor dem großen Gehirn."}, {"passage": "boisei", "question": "Warum heißt Paranthropus boisei Nussknacker-Mensch?", "options": ["Wegen der sehr großen Backenzähne, des dicken Zahnschmelzes und der kräftigen Kaumuskeln.", "Weil er Nüsse mit den Füßen geknackt hat.", "Weil sein Schädel rund wie eine Nuss war.", "Weil er nur in Europa lebte."], "answer": 0, "figure": "", "pdf_page": 8, "title": "Paranthropus boisei", "source": "Australopithecinen, die Südaffen, lebten in Ost- und Südafrika. Es gab grazile und robuste Formen. Paranthropus boisei wurde 1959 von Louis und Mary Leakey in der Olduvai-Schlucht gefunden. Wegen der sehr großen Backenzähne, des dicken Zahnschmelzes und der kräftigen Kaumuskeln heißt er Nussknacker-Mensch. Die Kaufläche der Backenzähne ist 756 mm², bei Australopithecus afarensis 460 mm². Er aß harte Pflanzenteile wie Gräser, Wurzeln und Knollen."}, {"passage": "erectus", "question": "Welche Merkmale halfen Homo erectus in heißer Umgebung und bei der Jagd?", "options": ["Schweißdrüsen, weniger Körperhaar, Wurfarm, lange Beine und geschickte Hände.", "Ein langer Schwanz und sehr große Eckzähne.", "Kiemen und Schwimmhäute.", "Ein Brustkorb wie bei einer Katze."], "answer": 0, "figure": "", "pdf_page": 9, "title": "Homo erectus als Jäger", "source": "Homo erectus hat Merkmale eines Jägers und Sammlers: weniger Körperbehaarung und Schweißdrüsen zur Kühlung, einen Wurfarm, lange Beine zum Ausdauerlaufen, geschickte Hände und ein größeres Gehirn für Werkzeuge wie Faustkeile der Acheuléen-Kultur. Bei 401 heutigen Jäger-und-Sammler-Gruppen kommt in der Alten Welt mehr Nahrung aus dem Sammeln, in Südamerika mehr aus Jagd und Fischfang. Fleisch war nicht einfach: Zu viel Tierleber konnte durch Vitamin A schaden. Fleischmangel konnte zu Eisenmangel führen."}, {"passage": "erectus", "question": "Was zeigen die Krankheitsfunde von Homo erectus?", "options": ["Zu viel Tierleber konnte schaden, und zu wenig Fleisch konnte zu Eisenmangel führen.", "Homo erectus wurde nur durch Kälte krank.", "Die Funde stammen von Neandertalern in Spanien.", "Fleisch war immer völlig ungefährlich."], "answer": 0, "figure": "", "pdf_page": 9, "title": "Homo erectus als Jäger", "source": "Homo erectus hat Merkmale eines Jägers und Sammlers: weniger Körperbehaarung und Schweißdrüsen zur Kühlung, einen Wurfarm, lange Beine zum Ausdauerlaufen, geschickte Hände und ein größeres Gehirn für Werkzeuge wie Faustkeile der Acheuléen-Kultur. Bei 401 heutigen Jäger-und-Sammler-Gruppen kommt in der Alten Welt mehr Nahrung aus dem Sammeln, in Südamerika mehr aus Jagd und Fischfang. Fleisch war nicht einfach: Zu viel Tierleber konnte durch Vitamin A schaden. Fleischmangel konnte zu Eisenmangel führen."}, {"passage": "asien", "question": "Wo fand Eugène Dubois 1891 die ersten Homo-erectus-Fossilien außerhalb Afrikas?", "options": ["In Trinil auf Java.", "Im Neandertal bei Düsseldorf.", "In der Denisova-Höhle.", "In Gorhams Höhle in Gibraltar."], "answer": 0, "figure": "", "pdf_page": 10, "title": "Homo erectus in Asien und Dmanissi", "source": "Eugène Dubois fand 1891 in Trinil auf Java die ersten Homo-erectus-Fossilien außerhalb Afrikas. Weitere Gruppen sind der Peking-Mensch in China und der Java-Mensch in Indonesien. In Dmanissi in Georgien liegen die ältesten Frühmenschen außerhalb Afrikas, etwa 1,7 bis 1,8 Millionen Jahre alt: fünf Schädel und über 50 weitere Knochen. Die Gehirne waren klein, bis etwa 700 cm³. Sie gingen aufrecht, nutzten Oldowan-Werkzeuge und waren vor allem Aasfresser."}, {"passage": "asien", "question": "Was ist an den Funden von Dmanissi besonders?", "options": ["Es sind die ältesten Frühmenschen außerhalb Afrikas, etwa 1,7 bis 1,8 Millionen Jahre alt.", "Es ist das Skelett von Lucy.", "Es sind nur Fußspuren von Tieraffen.", "Es ist der erste Fund in Amerika."], "answer": 0, "figure": "", "pdf_page": 10, "title": "Homo erectus in Asien und Dmanissi", "source": "Eugène Dubois fand 1891 in Trinil auf Java die ersten Homo-erectus-Fossilien außerhalb Afrikas. Weitere Gruppen sind der Peking-Mensch in China und der Java-Mensch in Indonesien. In Dmanissi in Georgien liegen die ältesten Frühmenschen außerhalb Afrikas, etwa 1,7 bis 1,8 Millionen Jahre alt: fünf Schädel und über 50 weitere Knochen. Die Gehirne waren klein, bis etwa 700 cm³. Sie gingen aufrecht, nutzten Oldowan-Werkzeuge und waren vor allem Aasfresser."}, {"passage": "neandertaler", "question": "Warum heißt der Neandertaler so?", "options": ["Der erste Fund von 1856 lag im Neandertal bei Düsseldorf.", "Er wurde auf Java von einem Forscher namens Neander gefunden.", "Neander bedeutet großer Jäger.", "Der Name kommt vom Fundort Hadar."], "answer": 0, "figure": "", "pdf_page": 12, "title": "Der Neandertaler", "source": "Der Name kommt vom ersten Fund 1856 im Neandertal bei Düsseldorf: ein Schädeldach und einige Knochen. Der Neandertaler-Schädel ist länglicher, eher wie ein American Football. Der moderne Schädel ist rundlicher, eher wie ein Fußball. Der Körper war kräftig: breite Hüfte, kurze Unterarme und Unterschenkel, dicke Knochenwände, kräftige Hände und Füße. Ein Fund von 1908 in La Chapelle-aux-Saints wirkte primitiv, weil der Mann krank und arthritisch war."}, {"passage": "neandertaler", "question": "Welches Bild nutzt das Heft für die Schädelform?", "options": ["Neandertaler eher wie ein American Football, moderner Mensch eher wie ein Fußball.", "Beide Schädel haben genau dieselbe Form.", "Der moderne Schädel ist flach wie ein Teller.", "Der Neandertaler hatte keinen Hirnschädel."], "answer": 0, "figure": "", "pdf_page": 12, "title": "Der Neandertaler", "source": "Der Name kommt vom ersten Fund 1856 im Neandertal bei Düsseldorf: ein Schädeldach und einige Knochen. Der Neandertaler-Schädel ist länglicher, eher wie ein American Football. Der moderne Schädel ist rundlicher, eher wie ein Fußball. Der Körper war kräftig: breite Hüfte, kurze Unterarme und Unterschenkel, dicke Knochenwände, kräftige Hände und Füße. Ein Fund von 1908 in La Chapelle-aux-Saints wirkte primitiv, weil der Mann krank und arthritisch war."}, {"passage": "jagd", "question": "Welche Tiere jagten die Neandertaler laut dem Heft?", "options": ["Vor allem Hirsche, außerdem Mammute, Auerochsen, Pferde, Wollnashörner und Hasen.", "Nur Fische und Muscheln.", "Nur Gras und Blätter.", "Pinguine und Wale."], "answer": 0, "figure": "", "pdf_page": 13, "title": "Jagd und Verbreitung", "source": "Neandertaler jagten mit kurzen, kräftigen Speeren Mammute, Auerochsen, Pferde, Wollnashörner, Hasen und vor allem Hirsche. Konkurrenten waren Hyäne, Wolf und große Raubkatzen. Sie sind seit 1856 bekannt und fossil sehr gut belegt. Die klassischen Neandertaler lebten vor etwa 130.000 bis 40.000 Jahren. In Kältezeiten zogen sie sich nach Süden zurück. Am längsten überlebten sie im Süden der Iberischen Halbinsel, gut belegt in der Gorham-Höhle in Gibraltar."}, {"passage": "jagd", "question": "Wo überlebten die letzten Neandertaler am längsten?", "options": ["Im Süden der Iberischen Halbinsel, belegt in der Gorham-Höhle in Gibraltar.", "Südlich der Alpen in offenen Gebieten ohne Höhlen.", "Nur in der Denisova-Höhle.", "In Südamerika."], "answer": 0, "figure": "", "pdf_page": 13, "title": "Jagd und Verbreitung", "source": "Neandertaler jagten mit kurzen, kräftigen Speeren Mammute, Auerochsen, Pferde, Wollnashörner, Hasen und vor allem Hirsche. Konkurrenten waren Hyäne, Wolf und große Raubkatzen. Sie sind seit 1856 bekannt und fossil sehr gut belegt. Die klassischen Neandertaler lebten vor etwa 130.000 bis 40.000 Jahren. In Kältezeiten zogen sie sich nach Süden zurück. Am längsten überlebten sie im Süden der Iberischen Halbinsel, gut belegt in der Gorham-Höhle in Gibraltar."}, {"passage": "modern", "question": "Was sind Denisova-Menschen?", "options": ["Eine durch DNA entdeckte Menschenform aus der Denisova-Höhle im Altai.", "Ein anderer Name für Lucy.", "Die ersten Tieraffen aus den Pyrenäen.", "Neandertaler aus Düsseldorf."], "answer": 0, "figure": "", "pdf_page": 16, "title": "Denisova und Homo sapiens", "source": "2008 fand man in der Denisova-Höhle im Altai-Gebirge ein winziges Fingerstück. Die DNA zeigte eine eigene Menschenform, die Denisova-Menschen. Sie sind eine Schwestergruppe der Neandertaler und lebten in Ost- und Südostasien. Homo sapiens begann die Ausbreitung vor etwa 100.000 Jahren, zuerst nach Asien und später nach Europa. Menschen außerhalb Afrikas tragen etwa 1 bis 3 Prozent Neandertaler-DNA. Denisova-DNA findet man vor allem bei Menschen im melanesischen Raum um Neuguinea."}, {"passage": "modern", "question": "Was sagt das Heft über Neandertaler-DNA bei heutigen Menschen?", "options": ["Menschen außerhalb Afrikas haben etwa 1 bis 3 Prozent Neandertaler-DNA.", "Nur Menschen in Afrika haben Neandertaler-DNA.", "Kein heutiger Mensch trägt DNA von frühen Verwandten.", "Denisova-DNA gibt es nur in Düsseldorf."], "answer": 0, "figure": "", "pdf_page": 16, "title": "Denisova und Homo sapiens", "source": "2008 fand man in der Denisova-Höhle im Altai-Gebirge ein winziges Fingerstück. Die DNA zeigte eine eigene Menschenform, die Denisova-Menschen. Sie sind eine Schwestergruppe der Neandertaler und lebten in Ost- und Südostasien. Homo sapiens begann die Ausbreitung vor etwa 100.000 Jahren, zuerst nach Asien und später nach Europa. Menschen außerhalb Afrikas tragen etwa 1 bis 3 Prozent Neandertaler-DNA. Denisova-DNA findet man vor allem bei Menschen im melanesischen Raum um Neuguinea."}, {"passage": "modern", "question": "Wie begann die Ausbreitung des Homo sapiens laut dem Heft?", "options": ["Vor etwa 100.000 Jahren, zuerst nach Asien und später nach Europa.", "In Amerika, und von dort zuerst nach Afrika.", "Vor 3,2 Millionen Jahren in Hadar.", "Homo sapiens blieb immer nur in Europa."], "answer": 0, "figure": "", "pdf_page": 16, "title": "Denisova und Homo sapiens", "source": "2008 fand man in der Denisova-Höhle im Altai-Gebirge ein winziges Fingerstück. Die DNA zeigte eine eigene Menschenform, die Denisova-Menschen. Sie sind eine Schwestergruppe der Neandertaler und lebten in Ost- und Südostasien. Homo sapiens begann die Ausbreitung vor etwa 100.000 Jahren, zuerst nach Asien und später nach Europa. Menschen außerhalb Afrikas tragen etwa 1 bis 3 Prozent Neandertaler-DNA. Denisova-DNA findet man vor allem bei Menschen im melanesischen Raum um Neuguinea."}, {"passage": "bild_affen", "question": "Schau auf Abbildung 5. Welche Tiere auf dem Bild haben einen Schwanz?", "options": ["Die Tieraffen, zum Beispiel Pavian, Meerkatze und Brüllaffe.", "Nur Gorilla und Schimpanse.", "Nur der Gibbon.", "Keines der gezeichneten Tiere."], "answer": 0, "figure": "Abbildung 5", "pdf_page": 2, "title": "Abbildung 5: Tieraffen und Menschenaffen", "source": "Abbildung 5 stellt schwarze Silhouetten gegenüber. Links die Tieraffen: Pavian, Rhesusaffe, Meerkatze, Brüllaffe und Spinnenaffe. Sie haben einen Schwanz. Rechts die Menschenaffen: Schimpanse, Gibbon und Gorilla, ohne Schwanz. Der Gibbon hängt an den Armen, der Gorilla stützt sich auf die Fingerknöchel."}, {"passage": "bild_affen", "question": "Wie ist der Gibbon in Abbildung 5 gezeichnet?", "options": ["Er hängt an den Armen.", "Er läuft auf den Fingerknöcheln wie der Gorilla.", "Er hat einen langen Schwanz und geht auf allen vieren.", "Er steht aufrecht wie ein Mensch."], "answer": 0, "figure": "Abbildung 5", "pdf_page": 2, "title": "Abbildung 5: Tieraffen und Menschenaffen", "source": "Abbildung 5 stellt schwarze Silhouetten gegenüber. Links die Tieraffen: Pavian, Rhesusaffe, Meerkatze, Brüllaffe und Spinnenaffe. Sie haben einen Schwanz. Rechts die Menschenaffen: Schimpanse, Gibbon und Gorilla, ohne Schwanz. Der Gibbon hängt an den Armen, der Gorilla stützt sich auf die Fingerknöchel."}, {"passage": "bild_zahn", "question": "Was zeigt Abbildung 4b?", "options": ["Das Dryopithecusmuster, auch 5-Y-Muster genannt.", "Den Brustkorb eines Menschen.", "Das Plus-Muster eines Tieraffen-Backenzahns.", "Den Schädel eines Schimpansen."], "answer": 0, "figure": "Abbildung 4", "pdf_page": 2, "title": "Abbildung 4: Zwei Zahnmuster", "source": "Abbildung 4a ist das Modell eines Tieraffen-Backenzahns. Die Furchen bilden dort ein Plus. Abbildung 4b ist das Schema des Dryopithecusmusters, auch 5-Y-Muster genannt."}, {"passage": "bild_schaedel", "question": "In Abbildung 7 ist eine Nummer 5 eingezeichnet. Was ist das?", "options": ["Der Hirnschädel.", "Der Eckzahn.", "Der Hinterhauptkamm.", "Der Überaugenwulst."], "answer": 0, "figure": "Abbildung 7", "pdf_page": 3, "title": "Abbildung 7 und 8: Schädel und Gebiss", "source": "Abbildung 7 vergleicht den Schädel von Schimpanse und Mensch. Die Nummern bedeuten: 1 Überaugenwulst, 2 Gesichtsschädel, 3 Eckzahn, 4 Kinn, 5 Hirnschädel, 6 Hinterhauptkamm. Abbildung 8 zeigt drei Gebisse von oben und von der Seite: links der Mensch, in der Mitte Ardipithecus ramidus, rechts ein Menschenaffe. Das Gebiss der Menschenaffen ist länger und ovaler. Das Gebiss des Menschen ist kürzer und eher eine halbe Ellipse."}, {"passage": "bild_schaedel", "question": "Welcher Schädel in Abbildung 7 hat den großen Hinterhauptkamm, Nummer 6?", "options": ["Der Schimpanse.", "Der Mensch.", "Beide gleich stark.", "Keiner von beiden."], "answer": 0, "figure": "Abbildung 7", "pdf_page": 3, "title": "Abbildung 7 und 8: Schädel und Gebiss", "source": "Abbildung 7 vergleicht den Schädel von Schimpanse und Mensch. Die Nummern bedeuten: 1 Überaugenwulst, 2 Gesichtsschädel, 3 Eckzahn, 4 Kinn, 5 Hirnschädel, 6 Hinterhauptkamm. Abbildung 8 zeigt drei Gebisse von oben und von der Seite: links der Mensch, in der Mitte Ardipithecus ramidus, rechts ein Menschenaffe. Das Gebiss der Menschenaffen ist länger und ovaler. Das Gebiss des Menschen ist kürzer und eher eine halbe Ellipse."}, {"passage": "bild_schaedel", "question": "Abbildung 8 zeigt drei Gebisse. Was ist in der Mitte?", "options": ["Das Gebiss von Ardipithecus ramidus.", "Das Gebiss des heutigen Menschen.", "Das Gebiss eines Menschenaffen.", "Das Gebiss eines Pavians."], "answer": 0, "figure": "Abbildung 8", "pdf_page": 3, "title": "Abbildung 7 und 8: Schädel und Gebiss", "source": "Abbildung 7 vergleicht den Schädel von Schimpanse und Mensch. Die Nummern bedeuten: 1 Überaugenwulst, 2 Gesichtsschädel, 3 Eckzahn, 4 Kinn, 5 Hirnschädel, 6 Hinterhauptkamm. Abbildung 8 zeigt drei Gebisse von oben und von der Seite: links der Mensch, in der Mitte Ardipithecus ramidus, rechts ein Menschenaffe. Das Gebiss der Menschenaffen ist länger und ovaler. Das Gebiss des Menschen ist kürzer und eher eine halbe Ellipse."}, {"passage": "bild_schaedel", "question": "Wie unterscheidet sich das Gebiss rechts in Abbildung 8 vom menschlichen Gebiss links?", "options": ["Das Gebiss des Menschenaffen ist länger und ovaler.", "Das Gebiss des Menschenaffen ist ein kleiner Kreis ohne Backenzähne.", "Beide Gebisse haben genau dieselbe Form.", "Nur der Mensch hat eine Zahnlücke neben den Eckzähnen."], "answer": 0, "figure": "Abbildung 8", "pdf_page": 3, "title": "Abbildung 7 und 8: Schädel und Gebiss", "source": "Abbildung 7 vergleicht den Schädel von Schimpanse und Mensch. Die Nummern bedeuten: 1 Überaugenwulst, 2 Gesichtsschädel, 3 Eckzahn, 4 Kinn, 5 Hirnschädel, 6 Hinterhauptkamm. Abbildung 8 zeigt drei Gebisse von oben und von der Seite: links der Mensch, in der Mitte Ardipithecus ramidus, rechts ein Menschenaffe. Das Gebiss der Menschenaffen ist länger und ovaler. Das Gebiss des Menschen ist kürzer und eher eine halbe Ellipse."}, {"passage": "bild_gang", "question": "Was zeigen die beiden Skelette in Abbildung 9?", "options": ["Links den Knöchelgang auf allen vieren, rechts den aufrechten Gang.", "Links den aufrechten Gang, rechts einen Fisch.", "Zwei gleiche menschliche Skelette.", "Links einen Gibbon, rechts einen Pavian mit Schwanz."], "answer": 0, "figure": "Abbildung 9", "pdf_page": 4, "title": "Abbildung 9, 10 und 11: Aufrecht gehen", "source": "Abbildung 9 zeigt links ein Skelett im Knöchelgang auf allen vieren und rechts ein Skelett im aufrechten Gang. In Abbildung 10b liegt das Hinterhauptsloch beim Schimpansen weiter hinten, beim Menschen weiter unten in der Mitte. In Abbildung 10a hat der Gorilla eine große Nackenmuskulatur und einen Hinterhauptkamm. Beim Menschen ist diese Fläche kleiner, und die Wirbelsäule trifft den Schädel steiler. Abbildung 11 zeichnet den Gibbon hängend, den Schimpansen auf den Knöcheln, Homo sapiens aufrecht und Proconsul auf allen vieren."}, {"passage": "bild_gang", "question": "Wo liegt das Hinterhauptsloch in Abbildung 10b?", "options": ["Beim Schimpansen weiter hinten, beim Menschen weiter unten in der Mitte.", "Bei beiden ganz vorn an den Zähnen.", "Nur beim Menschen ganz hinten am Hinterhauptkamm.", "Das Bild zeigt kein Hinterhauptsloch."], "answer": 0, "figure": "Abbildung 10", "pdf_page": 4, "title": "Abbildung 9, 10 und 11: Aufrecht gehen", "source": "Abbildung 9 zeigt links ein Skelett im Knöchelgang auf allen vieren und rechts ein Skelett im aufrechten Gang. In Abbildung 10b liegt das Hinterhauptsloch beim Schimpansen weiter hinten, beim Menschen weiter unten in der Mitte. In Abbildung 10a hat der Gorilla eine große Nackenmuskulatur und einen Hinterhauptkamm. Beim Menschen ist diese Fläche kleiner, und die Wirbelsäule trifft den Schädel steiler. Abbildung 11 zeichnet den Gibbon hängend, den Schimpansen auf den Knöcheln, Homo sapiens aufrecht und Proconsul auf allen vieren."}, {"passage": "bild_gang", "question": "Welche Fortbewegung zeigt die Zeichnung des Gibbons in Abbildung 11?", "options": ["Er hängt an den langen Armen.", "Er geht aufrecht wie Homo sapiens.", "Er läuft nur auf den Hinterbeinen.", "Er schwimmt."], "answer": 0, "figure": "Abbildung 11", "pdf_page": 4, "title": "Abbildung 9, 10 und 11: Aufrecht gehen", "source": "Abbildung 9 zeigt links ein Skelett im Knöchelgang auf allen vieren und rechts ein Skelett im aufrechten Gang. In Abbildung 10b liegt das Hinterhauptsloch beim Schimpansen weiter hinten, beim Menschen weiter unten in der Mitte. In Abbildung 10a hat der Gorilla eine große Nackenmuskulatur und einen Hinterhauptkamm. Beim Menschen ist diese Fläche kleiner, und die Wirbelsäule trifft den Schädel steiler. Abbildung 11 zeichnet den Gibbon hängend, den Schimpansen auf den Knöcheln, Homo sapiens aufrecht und Proconsul auf allen vieren."}, {"passage": "bild_knochen", "question": "In Abbildung 12 sind die Knochen nummeriert. Wer ist Nummer 1, und wer ist Nummer 5?", "options": ["Nummer 1 ist der Schimpanse, Nummer 5 ist der Mensch.", "Nummer 1 ist der Mensch, Nummer 5 ist der Schimpanse.", "Beide Nummern sind Gorillas.", "Nummer 5 ist Proconsul."], "answer": 0, "figure": "Abbildung 12", "pdf_page": 5, "title": "Abbildung 12 und 13: Arme und Beine", "source": "Abbildung 12 zeigt Oberarmknochen und Oberschenkelknochen. Nummer 1 ist der Schimpanse, Nummer 5 ist Homo sapiens. Zum Menschen hin werden die Oberschenkel im Vergleich länger. In Abbildung 13a ist am Skelett der Unterarm blau und der Unterschenkel rot markiert. Das sind Radius, auf Deutsch Speiche, und Tibia, auf Deutsch Schienbein. Abbildung 13b stellt diese beiden Knochen bei Schimpanse, Ardi und Mensch nebeneinander."}, {"passage": "bild_knochen", "question": "Welche Knochen sind in Abbildung 13a farbig markiert?", "options": ["Blau der Unterarmknochen Radius, rot das Schienbein Tibia.", "Blau der Schädel, rot die Rippen.", "Blau die Zähne, rot der Schwanz.", "Nur die Finger sind markiert."], "answer": 0, "figure": "Abbildung 13", "pdf_page": 5, "title": "Abbildung 12 und 13: Arme und Beine", "source": "Abbildung 12 zeigt Oberarmknochen und Oberschenkelknochen. Nummer 1 ist der Schimpanse, Nummer 5 ist Homo sapiens. Zum Menschen hin werden die Oberschenkel im Vergleich länger. In Abbildung 13a ist am Skelett der Unterarm blau und der Unterschenkel rot markiert. Das sind Radius, auf Deutsch Speiche, und Tibia, auf Deutsch Schienbein. Abbildung 13b stellt diese beiden Knochen bei Schimpanse, Ardi und Mensch nebeneinander."}, {"passage": "bild_neander", "question": "Wofür stehen Fußball und American Football in Tabelle 1?", "options": ["Der runde Fußball für den modernen Schädel, der längliche Football für den Neandertaler.", "Der Football für den modernen Menschen, der Fußball für den Schimpansen.", "Beide Bälle stehen für denselben Schädel.", "Sie zeigen nur, welche Sportarten die Neandertaler kannten."], "answer": 0, "figure": "Tabelle 1", "pdf_page": 12, "title": "Abbildung 3 bis 5: Neandertaler-Körper", "source": "Tabelle 1 vergleicht die Schädelform mit einem Fußball und einem American Football. Der runde Fußball steht für den modernen Menschen, der längliche Football für den Neandertaler. In Abbildung 4 ist die Schädelumrisslinie des Neandertalers blau und die des modernen Menschen grün. Abbildung 5 stellt beide Körper nebeneinander. Gedruckt steht dort: dicke Knochenwände an Oberarm und Oberschenkel, kräftige Hände und kräftige Füße. Der Neandertaler ist breiter und gedrungener gezeichnet."}, {"passage": "bild_neander", "question": "Was steht in Abbildung 5 direkt an den Armen und Füßen des Neandertalers?", "options": ["Dicke Knochenwände, kräftige Hände und kräftige Füße.", "Ein langer Schwanz und große Eckzähne.", "Sehr dünne Arme und kleine Füße.", "Kiemen und Flossen."], "answer": 0, "figure": "Abbildung 5", "pdf_page": 12, "title": "Abbildung 3 bis 5: Neandertaler-Körper", "source": "Tabelle 1 vergleicht die Schädelform mit einem Fußball und einem American Football. Der runde Fußball steht für den modernen Menschen, der längliche Football für den Neandertaler. In Abbildung 4 ist die Schädelumrisslinie des Neandertalers blau und die des modernen Menschen grün. Abbildung 5 stellt beide Körper nebeneinander. Gedruckt steht dort: dicke Knochenwände an Oberarm und Oberschenkel, kräftige Hände und kräftige Füße. Der Neandertaler ist breiter und gedrungener gezeichnet."}, {"passage": "bild_jagd", "question": "Welches Tier ist das größte Stück im Kreisdiagramm von Abbildung 6?", "options": ["Hirsche, Nummer 6.", "Mammute, Nummer 1.", "Hasen, Nummer 5.", "Pferde, Nummer 3."], "answer": 0, "figure": "Abbildung 6", "pdf_page": 13, "title": "Abbildung 6, 7 und 8: Jagd und Karte", "source": "Das Kreisdiagramm in Abbildung 6 hat sechs Teile: 1 Mammute, 2 Auerochsen, 3 Pferde, 4 Wollnashörner, 5 Hasen und 6 Hirsche. Das größte Stück ist Nummer 6, die Hirsche. Abbildung 7 zeigt den Neandertaler und drei Raubtiere, Hyäne, Wolf und große Raubkatze, mit Pfeilen zu derselben Beute. Abbildung 8b zeigt Fundstellen als Punkte über Europa und die Türkei."}, {"passage": "bild_jagd", "question": "Was zeigt Abbildung 7 außer der Beute?", "options": ["Hyäne, Wolf und große Raubkatze jagen dieselben Tiere wie der Neandertaler.", "Der Neandertaler frisst nur Gras.", "Die Pfeile führen alle zu Fischen.", "Es gibt keine anderen Jäger auf dem Bild."], "answer": 0, "figure": "Abbildung 7", "pdf_page": 13, "title": "Abbildung 6, 7 und 8: Jagd und Karte", "source": "Das Kreisdiagramm in Abbildung 6 hat sechs Teile: 1 Mammute, 2 Auerochsen, 3 Pferde, 4 Wollnashörner, 5 Hasen und 6 Hirsche. Das größte Stück ist Nummer 6, die Hirsche. Abbildung 7 zeigt den Neandertaler und drei Raubtiere, Hyäne, Wolf und große Raubkatze, mit Pfeilen zu derselben Beute. Abbildung 8b zeigt Fundstellen als Punkte über Europa und die Türkei."}, {"passage": "bild_jagd", "question": "Wohin sind die Fundpunkte in Abbildung 8b eingezeichnet?", "options": ["Über Europa, bis in die Türkei.", "Nur in Südamerika.", "Nur auf der Insel Java.", "Nur südlich der Alpen, in Afrika."], "answer": 0, "figure": "Abbildung 8", "pdf_page": 13, "title": "Abbildung 6, 7 und 8: Jagd und Karte", "source": "Das Kreisdiagramm in Abbildung 6 hat sechs Teile: 1 Mammute, 2 Auerochsen, 3 Pferde, 4 Wollnashörner, 5 Hasen und 6 Hirsche. Das größte Stück ist Nummer 6, die Hirsche. Abbildung 7 zeigt den Neandertaler und drei Raubtiere, Hyäne, Wolf und große Raubkatze, mit Pfeilen zu derselben Beute. Abbildung 8b zeigt Fundstellen als Punkte über Europa und die Türkei."}]}</script>
+  <script>
+    const DATA = JSON.parse(document.getElementById("quiz-data").textContent);
+    const state = { quiz: [], index: 0, correct: 0, chosen: false };
+    const $ = (id) => document.getElementById(id);
+
+    function shuffle(list) {
+      const copy = list.slice();
+      for (let i = copy.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const swap = copy[i];
+        copy[i] = copy[j];
+        copy[j] = swap;
+      }
+      return copy;
+    }
+
+    function selectedTopics() {
+      return [...document.querySelectorAll("#topics button.on")].map((button) => button.dataset.id);
+    }
+
+    function selectedKind() {
+      return document.querySelector("input[name=kind]:checked").value;
+    }
+
+    function matchingCount() {
+      const kind = selectedKind();
+      const topics = selectedTopics();
+      return DATA.topics
+        .filter((topic) => topics.includes(topic.id))
+        .reduce((sum, topic) => {
+          if (kind === "text") return sum + topic.text;
+          if (kind === "picture") return sum + topic.picture;
+          return sum + topic.text + topic.picture;
+        }, 0);
+    }
+
+    function refreshCount() {
+      const available = matchingCount();
+      const slider = $("count");
+      slider.max = String(Math.max(available, 1));
+      if (Number(slider.value) > available) slider.value = String(available || 1);
+      $("count-label").textContent = available ? slider.value : "0";
+      $("available").textContent = available
+        ? `${available} passende Fragen. Jedes neue Quiz mischt Fragen und Antworten.`
+        : "Für diese Auswahl gibt es keine Fragen.";
+      $("generate").disabled = available === 0;
+    }
+
+    function renderTopics() {
+      const box = $("topics");
+      box.innerHTML = "";
+      for (const topic of DATA.topics) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "topic on";
+        button.dataset.id = topic.id;
+        button.innerHTML = `${topic.title} <small>S. ${topic.pdf_page}</small>`;
+        button.addEventListener("click", () => {
+          button.classList.toggle("on");
+          refreshCount();
+        });
+        box.appendChild(button);
+      }
+      refreshCount();
+    }
+
+    function show(id) {
+      for (const name of ["setup", "quiz", "done"]) {
+        $(name).classList.toggle("hidden", name !== id);
+      }
+    }
+
+    function buildQuiz() {
+      const kind = selectedKind();
+      const topics = new Set(selectedTopics());
+      const pool = DATA.questions.filter((question) => {
+        const isPicture = Boolean(question.figure);
+        if (kind === "text" && isPicture) return false;
+        if (kind === "picture" && !isPicture) return false;
+        return topics.has(question.passage);
+      });
+      return shuffle(pool).slice(0, Number($("count").value) || pool.length).map((question) => {
+        const options = shuffle(question.options);
+        return {
+          question: question.question,
+          options,
+          answer: options.indexOf(question.options[question.answer]),
+          figure: question.figure,
+          pdf_page: question.pdf_page,
+          title: question.title,
+          source: question.source
+        };
+      });
+    }
+
+    function generate() {
+      $("setup-error").textContent = "";
+      const quiz = buildQuiz();
+      if (!quiz.length) {
+        $("setup-error").textContent = "Für diese Auswahl gibt es keine Fragen.";
+        return;
+      }
+      state.quiz = quiz;
+      state.index = 0;
+      state.correct = 0;
+      show("quiz");
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const item = state.quiz[state.index];
+      state.chosen = false;
+      $("progress").textContent = `Frage ${state.index + 1} von ${state.quiz.length} · ${item.title}`;
+      $("bar").style.width = `${(state.index / state.quiz.length) * 100}%`;
+      $("prompt").textContent = item.question;
+      $("look").classList.toggle("hidden", !item.figure);
+      $("look-text").textContent = item.figure
+        ? `Schau in dein Heft, Seite ${item.pdf_page}, ${item.figure}.`
+        : "";
+      $("source").classList.add("hidden");
+      $("source").textContent = "";
+      $("next").classList.add("hidden");
+      $("next").textContent = state.index + 1 === state.quiz.length ? "Ergebnis" : "Weiter";
+      const box = $("options");
+      box.innerHTML = "";
+      const letters = "ABCD";
+      item.options.forEach((option, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = `${letters[index]}) ${option}`;
+        button.addEventListener("click", () => choose(index));
+        box.appendChild(button);
+      });
+    }
+
+    function choose(index) {
+      if (state.chosen) return;
+      state.chosen = true;
+      const item = state.quiz[state.index];
+      [...$("options").children].forEach((button, i) => {
+        button.disabled = true;
+        if (i === item.answer) button.classList.add("good");
+        if (i === index && i !== item.answer) button.classList.add("bad");
+      });
+      if (index === item.answer) state.correct += 1;
+      $("source").classList.remove("hidden");
+      $("source").textContent = `Aus dem Heft, Seite ${item.pdf_page}: ${item.source}`;
+      $("next").classList.remove("hidden");
+    }
+
+    function finish() {
+      const total = state.quiz.length;
+      const percent = Math.round(100 * state.correct / total);
+      $("score").textContent = `${state.correct} von ${total}`;
+      $("remark").textContent = percent >= 80
+        ? "Stark. Du kennst die Seiten schon gut."
+        : percent >= 50
+          ? "Guter Anfang. Schau dir die genannten Stellen im Heft noch einmal an."
+          : "Lies die genannten Stellen im Heft noch einmal und erzeuge ein neues Quiz.";
+      show("done");
+    }
+
+    $("count").addEventListener("input", () => {
+      $("count-label").textContent = $("count").value;
+    });
+    document.querySelectorAll("input[name=kind]").forEach((input) => {
+      input.addEventListener("change", refreshCount);
+    });
+    $("all-topics").addEventListener("click", () => {
+      document.querySelectorAll("#topics button").forEach((button) => button.classList.add("on"));
+      refreshCount();
+    });
+    $("no-topics").addEventListener("click", () => {
+      document.querySelectorAll("#topics button").forEach((button) => button.classList.remove("on"));
+      refreshCount();
+    });
+    $("generate").addEventListener("click", generate);
+    $("again").addEventListener("click", generate);
+    $("change").addEventListener("click", () => show("setup"));
+    $("back").addEventListener("click", () => show("setup"));
+    $("next").addEventListener("click", () => {
+      state.index += 1;
+      if (state.index >= state.quiz.length) finish();
+      else renderQuestion();
+    });
+    renderTopics();
+  </script>
+</body>
+</html>
